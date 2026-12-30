@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070916">
+<title>New Year 2027 — @fsvcrab</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070916;color:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#stage{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 42%,#182044 0%,#090d20 48%,#03040b 100%)}
+canvas{width:100%;height:100%;display:block}
+#ui{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;padding:0 12px;flex-wrap:wrap}
+button{border:1px solid #ffffff55;background:#101a35dd;color:white;border-radius:999px;padding:12px 17px;font-size:14px;font-weight:650;backdrop-filter:blur(12px)}
+button:active{transform:scale(.97)}#hint{position:fixed;top:max(12px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:#ffffff9a;font-size:11px;letter-spacing:.13em;text-transform:uppercase;pointer-events:none}
+#status{position:fixed;left:12px;right:12px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 58px);text-align:center;color:#ffffffb8;font-size:12px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="720" height="1280"></canvas></div>
+<div id="hint">PIXEL NEW YEAR • 2027</div>
+<div id="status">Нажми «Запустить» • Для записи используй «Сохранить видео»</div>
+<div id="ui">
+<button id="play">▶ Запустить</button>
+<button id="record">● Сохранить видео</button>
+<button id="sound">♫ Звук: выкл.</button>
+<button id="full">⛶ На весь экран</button>
+</div>
+<script>
+(()=> {
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const W=720,H=1280, handle= document.getElementById('status');
+let start=performance.now(), running=false, raf=0, sound=false, audioCtx=null, recorder=null, chunks=[];
+const stars=Array.from({length:150},()=>({x:Math.random()*W,y:Math.random()*H*.78,r:Math.random()*2+0.5,p:Math.random()*6.28}));
+const particles=[];
+function text(t,x,y,size,color,align='center',font='700'){ctx.textAlign=align;ctx.font=`${font} ${size}px system-ui, sans-serif`;ctx.fillStyle=color;ctx.fillText(t,x,y)}
+function glowText(t,x,y,size,color){ctx.save();ctx.shadowColor=color;ctx.shadowBlur=28;text(t,x,y,size,color);ctx.restore()}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function pixelNumber(t,x,y,scale,color){ctx.save();ctx.textAlign='center';ctx.font=`900 ${scale}px monospace`;ctx.shadowColor=color;ctx.shadowBlur=18;ctx.fillStyle=color;ctx.fillText(t,x,y);ctx.restore()}
+function burst(x,y,n=90){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,v=2+Math.random()*8;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:55+Math.random()*45,max:100,size:2+Math.random()*5,h:35+Math.random()*35})}}
+function draw(t){
+ ctx.clearRect(0,0,W,H);
+ let bg=ctx.createRadialGradient(W/2,H*.42,20,W/2,H*.42,850);bg.addColorStop(0,'#1b2852');bg.addColorStop(.55,'#0a1028');bg.addColorStop(1,'#03040b');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ for(const s of stars){let a=.35+.55*(.5+.5*Math.sin(t*.001+s.p));ctx.globalAlpha=a;rect(s.x,s.y,s.r*2,s.r*2,'#dbe8ff')}ctx.globalAlpha=1;
+ // horizon glow
+ let g=ctx.createRadialGradient(W/2,H*.78,5,W/2,H*.78,430);g.addColorStop(0,'#d88b3428');g.addColorStop(1,'#00000000');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ const sec=t/1000;
+ // Intro: pixel year
+ if(sec<4.2){let a=Math.min(1,sec/1.2);ctx.globalAlpha=a;glowText('2026',W/2,H*.49,142,'#d9e7ff');text('ПОСЛЕДНИЕ СЕКУНДЫ 2026 ГОДА',W/2,H*.56,24,'#9fb5e9');ctx.globalAlpha=1}
+ // pixel clock
+ if(sec>=2.5&&sec<8.5){
+   let p=Math.min(1,(sec-2.5)/1.2);ctx.save();ctx.translate(W/2,H*.28);ctx.scale(p,p);
+   ctx.shadowColor='#f5c96b';ctx.shadowBlur=30;ctx.strokeStyle='#f5c96b';ctx.lineWidth=7;ctx.strokeRect(-125,-62,250,124);ctx.shadowBlur=0;
+   for(let i=0;i<12;i++){let a=i*Math.PI/6;rect(Math.cos(a)*104-4,Math.sin(a)*48-4,8,8,'#ffe6a3')}
+   ctx.strokeStyle='#fff0bd';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-38);ctx.moveTo(0,0);ctx.lineTo(44,0);ctx.stroke();ctx.restore();
+ }
+ if(sec>=4.2&&sec<14.5){
+   let n=Math.max(0,Math.min(10,Math.floor(sec-4.2)));glowText('23:59:'+String(50+n).padStart(2,'0'),W/2,H*.53,84,'#ffe3a0');
+   text('ПОСЛЕДНИЕ СЕКУНДЫ 2026 ГОДА',W/2,H*.59,23,'#d6dcf5');
+   // pixel snow-person
+   ctx.save();ctx.translate(W/2,H*.72);let blink=Math.sin(sec*5)>0.92;
+   rect(-48,-76,96,96,'#f3f5ff');rect(-38,-112,76,45,'#f3f5ff');rect(-26,-100,9,9,'#17213d');rect(17,-100,9,9,'#17213d');if(!blink){rect(-25,-99,7,7,'#17213d');rect(18,-99,7,7,'#17213d')}
+   rect(-14,-83,30,7,'#e99a3c');rect(-58,-45,116,12,'#b52e42');rect(-8,-33,16,45,'#b52e42');ctx.restore();
+ }
+ if(sec>=14.5){
+   if(sec<14.7)burst(W/2,H*.48,180);
+   const p=Math.min(1,(sec-14.5)/1.2);
+   glowText('2027',W/2,H*.48,164,'#ffe08a');
+   text('С НОВЫМ 2027 ГОДОМ!',W/2,H*.58,36,'#fff4d2');
+   text('@fsvcrab',W/2,H*.66,32,'#d9e8ff');
+   // celebratory sparkles
+   if(Math.random()<.14)burst(Math.random()*W,H*.15+Math.random()*H*.55,22);
+ }
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.99;p.life--;ctx.globalAlpha=Math.max(0,p.life/p.max);rect(p.x,p.y,p.size,p.size,`hsl(${p.h},95%,65%)`);if(p.life<=0)particles.splice(i,1)}ctx.globalAlpha=1;
+ // subtle vignette
+ let v=ctx.createRadialGradient(W/2,H/2,360,W/2,H/2,850);v.addColorStop(0,'#00000000');v.addColorStop(1,'#00000099');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+}
+function loop(now){if(!running)return;draw(now-start);raf=requestAnimationFrame(loop)}
+function play(){cancelAnimationFrame(raf);particles.length=0;start=performance.now();running=true;loop(start);handle.textContent='Анимация запущена • длительность около 20 секунд'}
+document.getElementById('play').onclick=play;
+document.getElementById('full').onclick=()=>{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else handle.textContent='На iPhone открой меню Safari и выбери «На весь экран», если доступно.'};
+let musicTimer=null, musicStep=0, musicNodes=[];
+const melody=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,1046.5,880,783.99,659.25,587.33];
+function musicNote(){
+ if(!sound||!audioCtx)return;
+ const now=audioCtx.currentTime, freq=melody[musicStep%melody.length]; musicStep++;
+ // A soft two-note accompaniment makes the melody sound fuller.
+ [[freq,0.055],[freq/2,0.018]].forEach(([f,vol])=>{
+  const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+  osc.type='sine'; osc.frequency.setValueAtTime(f,now);
+  gain.gain.setValueAtTime(0.0001,now);
+  gain.gain.linearRampToValueAtTime(vol,now+0.035);
+  gain.gain.exponentialRampToValueAtTime(0.0001,now+0.32);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now+0.34);
+  musicNodes.push(osc);
+  osc.onended=()=>{musicNodes=musicNodes.filter(n=>n!==osc);try{osc.disconnect();gain.disconnect()}catch(e){}};
+ });
+}
+function stopMusic(){
+ sound=false;
+ if(musicTimer){clearInterval(musicTimer);musicTimer=null}
+ musicNodes.forEach(n=>{try{n.stop()}catch(e){}});
+ musicNodes=[];
+ document.getElementById('sound').textContent='♫ Звук: выкл.';
+}
+document.getElementById('sound').addEventListener('click',()=>{
+ if(sound){stopMusic();handle.textContent='Музыка выключена.';return}
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass){handle.textContent='Этот браузер не поддерживает воспроизведение звука.';return}
+  audioCtx=audioCtx||new AudioContextClass();
+  // Call resume directly inside the tap handler (important for iPhone Safari).
+  const resumePromise=audioCtx.resume();
+  sound=true; musicStep=0;
+  document.getElementById('sound').textContent='♫ Звук: вкл.';
+  Promise.resolve(resumePromise).then(()=>{
+   if(!sound)return;
+   musicNote();
+   if(musicTimer)clearInterval(musicTimer);
+   musicTimer=setInterval(musicNote,380);
+   handle.textContent='Новогодняя мелодия играет. Увеличь громкость iPhone.';
+  }).catch(()=>{
+   stopMusic();handle.textContent='Safari не разрешил звук. Нажми кнопку ещё раз и проверь беззвучный режим.';
+  });
+ }catch(e){stopMusic();handle.textContent='Не удалось включить звук. Проверь настройки Safari и громкость iPhone.'}
+});
+document.getElementById('record').onclick=async()=>{
+ if(!canvas.captureStream||!window.MediaRecorder){handle.textContent='Запись видео не поддерживается этим браузером. Используй запись экрана iPhone.';return}
+ try{
+  cancelAnimationFrame(raf);particles.length=0;start=performance.now();running=true;loop(start);
+  const stream=canvas.captureStream(30);
+  const types=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const mime=types.find(x=>MediaRecorder.isTypeSupported(x))||'';
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);chunks=[];
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'video/mp4'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='new-year-2027-fsvcrab.'+(blob.type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);handle.textContent='Видео подготовлено. Если загрузка не началась, проверь «Файлы» → «Загрузки».';stream.getTracks().forEach(x=>x.stop())};
+  recorder.start();handle.textContent='Идёт запись 20 секунд… не закрывай страницу.';
+  setTimeout(()=>{if(recorder&&recorder.state==='recording')recorder.stop();running=false;cancelAnimationFrame(raf)},20000);
+ }catch(e){handle.textContent='Не удалось записать в этом браузере. Используй встроенную запись экрана iPhone.'}
+};
+draw(0);
+})();
+</script>
+</body></html>
