@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030611">
+<title>FSVCRAB — New Year 2027</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030611;color:#fff;font-family:Arial,Helvetica,sans-serif}
+canvas{display:block;width:100vw;height:100dvh}
+#top{position:fixed;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;z-index:2;font-size:10px;letter-spacing:4px;color:#c8d2e7a8}
+#controls{position:fixed;bottom:max(15px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 10px;z-index:3}
+button{font-size:12px;font-weight:700;letter-spacing:.3px;color:#f8e9c5;background:#0a1020dd;border:1px solid #c9a65a88;border-radius:30px;padding:12px 16px;backdrop-filter:blur(12px)}
+button:active{transform:scale(.97)}
+#tip{position:fixed;left:0;right:0;bottom:85px;text-align:center;font-size:10px;letter-spacing:1px;color:#d4d9e7a0;z-index:2;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="top">FSVCRAB PRESENTS · NEW YEAR CELEBRATION</div>
+<canvas id="scene"></canvas>
+<div id="tip">НАЖМИ «ЗАПУСТИТЬ» · ВКЛЮЧИ ЗВУК ДЛЯ ПОЛНОГО ЭФФЕКТА</div>
+<div id="controls">
+<button id="play">▶ Запустить</button><button id="audio">♫ Звук: выкл.</button><button id="again">↻ Сначала</button><button id="screen">⛶ На весь экран</button>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('scene'),g=c.getContext('2d');const CW=720,CH=1280;
+let dpr=1,startAt=0,playing=false,muted=true,ac=null,musicTimer=null,raf=0,particles=[],lastFire=0,shake=0;
+const stars=Array.from({length:190},()=>({x:Math.random(),y:Math.random(),r:.35+Math.random()*1.5,p:Math.random()*6.28}));
+const flakes=Array.from({length:125},()=>({x:Math.random(),y:Math.random(),r:.7+Math.random()*2.2,v:.25+Math.random()*.85,drift:Math.random()*6.28}));
+const skyline=[];
+for(let i=0;i<24;i++){let w=18+Math.random()*27,h=60+Math.random()*150;skyline.push({x:i*32-8,w,h,lights:Array.from({length:10},()=>Math.random()>.48)})}
+function resize(){dpr=Math.min(devicePixelRatio||1,2);c.width=CW*dpr;c.height=CH*dpr;g.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function glowText(s,y,size,color,glow,weight=700){g.save();g.textAlign='center';g.font=`${weight} ${size}px Arial`;g.fillStyle=color;g.shadowColor=glow;g.shadowBlur=30;g.fillText(s,360,y);g.restore()}
+function fire(x,y,count=100,power=7){for(let i=0;i<count;i++){let a=Math.random()*Math.PI*2,v=(.25+Math.random())*power;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:55+Math.random()*55,max:110,r:.8+Math.random()*2.8,h:Math.random()>.25?43:205})}}
+function background(t){
+ let sky=g.createLinearGradient(0,0,0,CH);sky.addColorStop(0,'#02040d');sky.addColorStop(.48,'#101a35');sky.addColorStop(1,'#080d1b');g.fillStyle=sky;g.fillRect(0,0,CW,CH);
+ let haze=g.createRadialGradient(360,700,10,360,700,520);haze.addColorStop(0,'#6c83b52a');haze.addColorStop(1,'#0a102000');g.fillStyle=haze;g.fillRect(0,180,CW,900);
+ for(const s of stars){g.globalAlpha=.25+.7*(.5+.5*Math.sin(t*.001+s.p));g.fillStyle='#e8f0ff';g.beginPath();g.arc(s.x*CW,s.y*CH,s.r,0,7);g.fill()}g.globalAlpha=1;
+ // distant city silhouette
+ g.fillStyle='#070b16';for(const b of skyline)g.fillRect(b.x,1000-b.h,b.w,b.h);
+ // windows
+ skyline.forEach(b=>b.lights.forEach((on,j)=>{if(on){g.fillStyle='#e6bd6b88';g.fillRect(b.x+5+(j%2)*10,1000-b.h+12+Math.floor(j/2)*19,3,5)}}));
+ let ground=g.createLinearGradient(0,1000,0,CH);ground.addColorStop(0,'#0a1225');ground.addColorStop(1,'#030611');g.fillStyle=ground;g.fillRect(0,1000,CW,280);
+ for(const f of flakes){f.y+=f.v*.0028;f.x+=Math.sin(t*.0005+f.drift)*.0007;if(f.y>1.02){f.y=-.02;f.x=Math.random()}g.globalAlpha=.3+f.r*.15;g.fillStyle='#edf5ff';g.beginPath();g.arc(f.x*CW,f.y*CH,f.r,0,7);g.fill()}g.globalAlpha=1;
+}
+function clockFace(sec,t){g.save();g.translate(360,520);g.shadowColor='#d7ad59';g.shadowBlur=32;g.strokeStyle='#c9a65c';g.lineWidth=2;g.beginPath();g.arc(0,0,142,0,Math.PI*2);g.stroke();g.shadowBlur=0;g.strokeStyle='#f1dba4';g.lineWidth=3;g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(t*.001)*95,Math.sin(t*.001)*95);g.stroke();g.fillStyle='#f4dfad';g.beginPath();g.arc(0,0,6,0,7);g.fill();g.restore();
+g.save();g.textAlign='center';g.font='700 54px Arial';g.fillStyle='#fff0c7';g.shadowColor='#d6a64c';g.shadowBlur=22;g.fillText('00:00:'+String(sec).padStart(2,'0'),360,760);g.restore()}
+function scene(t){
+ const elapsed=playing?(t-startAt)/1000:0;g.clearRect(0,0,CW,CH);background(t);
+ if(!playing){glowText('2027',560,156,'#fff0c6','#c58b36',900);glowText('A NEW CHAPTER BEGINS',640,21,'#d7c58d','#9d762f');glowText('Нажми «Запустить»',870,24,'#c7d2e9','#526b9d');}
+ else if(elapsed<8){
+   let sec=Math.max(0,8-Math.floor(elapsed));glowText('THE COUNTDOWN',300,24,'#d7c58d','#c58b36');clockFace(sec,t);glowText('2026',930,100,'#dce7ff','#627fb5',900);
+   if(elapsed>5.2)glowText('3  ·  2  ·  1',850,36,'#ffe7ac','#d99c36',900);
+ }else if(elapsed<12){
+   g.fillStyle=`rgba(255,224,165,${Math.max(0,.72-(elapsed-8)*.19)})`;g.fillRect(0,0,CW,CH);
+   let k=Math.min(1,(elapsed-8)/1.8);g.save();g.translate(360,610);g.scale(.6+k*.4,.6+k*.4);g.translate(-360,-610);glowText('2027',680,190,'#fff2c9','#d99b35',900);g.restore();
+   if(t-lastFire>330){fire(360+(Math.random()-.5)*250,560+Math.random()*250,120,8);lastFire=t}
+ }else{
+   const q=Math.min(1,(elapsed-12)/2);
+   g.save();g.translate(360,555);g.scale(.92+q*.08,.92+q*.08);g.translate(-360,-555);
+   glowText('HAPPY',370,42,'#e7d2a0','#b17d2b',700);glowText('NEW YEAR',425,42,'#e7d2a0','#b17d2b',700);
+   glowText('2027',675,190,'#fff0c4','#d59a32',900);g.restore();
+   glowText('С НОВЫМ ГОДОМ!',850,37,'#fff','#b98532',900);
+   glowText('ПУСТЬ СБУДУТСЯ САМЫЕ СМЕЛЫЕ МЕЧТЫ',910,18,'#d9e2f5','#536d9e');
+   g.save();g.globalAlpha=.75;g.strokeStyle='#cba75d';g.lineWidth=1;g.beginPath();g.moveTo(190,970);g.lineTo(530,970);g.stroke();g.restore();
+   glowText('@fsvcrab',1055,49,'#f6d995','#c58b36',900);
+   glowText('HAPPINESS  ·  LOVE  ·  SUCCESS',1125,16,'#cbd5e9','#536d9e',600);
+   if(t-lastFire>750){fire(360+(Math.random()-.5)*450,570+(Math.random()-.5)*400,85,6.8);lastFire=t}
+ }
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.035;p.vx*=.99;p.life--;g.globalAlpha=Math.max(0,p.life/p.max);g.fillStyle=p.h===43?'#ffe2a0':'#a9c8ff';g.shadowColor=g.fillStyle;g.shadowBlur=8;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill();if(p.life<=0)particles.splice(i,1)}g.globalAlpha=1;g.shadowBlur=0;
+ requestAnimationFrame(scene);
+}
+requestAnimationFrame(scene);
+function begin(){playing=true;startAt=performance.now();particles=[];fire(360,590,60,5);if(!muted)enableMusic()}
+document.querySelector('#play').onclick=begin;document.querySelector('#again').onclick=begin;
+document.querySelector('#screen').onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();
+function enableMusic(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!ac)ac=new AC();ac.resume();if(musicTimer)clearInterval(musicTimer);
+const melody=[523.25,659.25,783.99,1046.5,783.99,659.25,587.33,698.46,880,1174.66,880,698.46,659.25,783.99,987.77,783.99];let i=0;
+function note(){if(!ac||ac.state!=='running')return;let o=ac.createOscillator(),gain=ac.createGain(),now=ac.currentTime;o.type='triangle';o.frequency.value=melody[i++%melody.length];gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.065,now+.04);gain.gain.exponentialRampToValueAtTime(.0001,now+.62);o.connect(gain);gain.connect(ac.destination);o.start(now);o.stop(now+.65)}
+note();musicTimer=setInterval(note,480)}catch(e){alert('Не удалось включить звук. Проверь громкость iPhone и нажми ещё раз.')}}
+document.querySelector('#audio').onclick=()=>{muted=!muted;document.querySelector('#audio').textContent=muted?'♫ Звук: выкл.':'♫ Звук: вкл.';if(muted&&musicTimer){clearInterval(musicTimer);musicTimer=null}else if(!muted)enableMusic()};
+})();
+</script>
+</body></html>
